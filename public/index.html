@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" sizes="180x180" href="./handboll.png">
+<link rel="apple-touch-icon" href="./handboll.png">
+<title>Holdet - hur går det för oss?</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<main><header class="app-header"><small class="app-title">Holdet - hur går det för oss?</small><nav class="cup-picker" id="cup-picker" aria-label="Mästerskap"></nav><h1 id="cup-title"></h1></header><p id="transfer-window" role="status" hidden></p><p id="freshness" role="status" hidden></p><section id="upcoming" hidden><h2>Kommande mästerskap</h2><p>Dashboarden är förberedd. Statistik visas när Holdet-spelet är tillgängligt och våra lag är registrerade.</p></section><div id="data-view" hidden><section id="closing" hidden aria-labelledby="final-title"><h2 id="final-title">Mästerskapet är avgjort!</h2><p class="final-intro" id="final-intro"></p><ol class="podium" id="podium" aria-label="Slutlig prispall"></ol><div id="other-places"></div><h3 class="award-heading">Mästerskapets höjdpunkter</h3><div class="awards" id="final-awards"></div></section><section><h2>Ställningen</h2><div id="ranking"></div></section><section id="chart-section"><h2>Utveckling per omgång</h2><div id="chart"></div><div class="legend" id="legend"></div></section><section><h2>Välj omgång</h2><p>Valet gäller omgångens analys, lagens omgångsresultat, individuell spelarstatistik och omgångens guldklimpar.</p><div id="round-picker-mobile" class="picker-mobile"><label for="round">Omgång</label><select id="round"></select></div><div id="round-buttons" class="picker-buttons" role="group" aria-label="Omgång"></div><details id="match-list"><summary>Omgångens matcher <small id="match-count"></small></summary><ul id="fixtures"></ul></details></section><section><h2>Omgångens analys <small class="selected-round"></small></h2><div id="analysis"></div></section><section><h2>Omgång för omgång <small class="selected-round"></small></h2><div id="roundstats" class="scroll"></div><details><summary>Alla omgångar och placeringar</summary><div id="allrounds" class="scroll"></div></details></section><section><h2>Individuell spelarstatistik <small class="selected-round"></small></h2><div id="team-picker-mobile" class="picker-mobile"><label for="player-team">Välj lag</label><select id="player-team"></select></div><div id="team-buttons" class="picker-buttons" role="group" aria-label="Välj lag"></div><div id="player-stats" class="scroll"></div><p>Värdeförändringen gäller vald omgång. Kaptenbonusen visas i lagets omgångsstatistik.</p></section><section><h2>Omgångens guldklimpar <small class="selected-round"></small></h2><p>Värdeförändring exklusive kaptensbonus. C = kapten.</p><div id="highlights"></div><div id="shared-players"></div></section><p>Statistik från Holdet.dk.</p><p id="status">Hämtar statistik…</p></div></main>
+<script type="module" src="./dashboard.mjs"></script>
+</body>
+</html>

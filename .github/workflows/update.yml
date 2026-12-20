@@ -1,0 +1,140 @@
+name: Update and publish Holdet dashboard
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      cup:
+        description: 'Mästerskapets slug (tomt = alla aktiva)'
+        required: false
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: holdet-handboll-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url || steps.deployment_final.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Hämta endast aktiva mästerskap
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CUP: ${{ inputs.cup }}
+        run: |
+          if [[ -n "$CUP" ]]; then
+            node scripts/fetch-holdet.mjs --cup "$CUP"
+          else
+            node scripts/fetch-holdet.mjs
+          fi
+      - name: Kontrollera alla snapshots
+        run: node scripts/validate.mjs
+      - name: Spara nya verifierade snapshots
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git add -- public/cups
+          if git diff --cached --quiet; then
+            echo "Ingen ny data att spara."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update active competition snapshots"
+          # Never force-push. A concurrent code change should cause a safe failure.
+          git push origin HEAD:main
+      - name: Check that GitHub Pages is enabled
+        id: pages_ready
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" > "$RUNNER_TEMP/pages.json" 2> "$RUNNER_TEMP/pages-error.txt"; then
+            if jq -e '.build_type == "workflow"' "$RUNNER_TEMP/pages.json" >/dev/null; then
+              echo "ready=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "Pages är inte inställt på GitHub Actions ännu." >> "$GITHUB_STEP_SUMMARY"
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+            fi
+          elif grep -q 'HTTP 404' "$RUNNER_TEMP/pages-error.txt"; then
+            echo "Pages är inte aktiverat ännu. Välj Settings → Pages → GitHub Actions." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            cat "$RUNNER_TEMP/pages-error.txt" >&2
+            exit 1
+          fi
+      - uses: actions/configure-pages@v5
+        if: steps.pages_ready.outputs.ready == 'true'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages_ready.outputs.ready == 'true'
+        with:
+          path: public
+      - name: Wait for Pages artifact metadata
+        if: steps.pages_ready.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 12); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "github-pages" and .expired == false) | .id' | grep -q '[0-9]'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Pages artifact metadata not visible yet" >&2
+          exit 1
+      - uses: actions/deploy-pages@v4
+        id: deployment
+        if: steps.pages_ready.outputs.ready == 'true'
+        continue-on-error: true
+        with:
+          timeout: 420000
+      - name: Wait before second deployment attempt
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - uses: actions/deploy-pages@v4
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        with:
+          timeout: 420000
+      - name: Wait before third deployment attempt
+        if: steps.deployment_retry.outcome == 'failure'
+        run: sleep 30
+      - uses: actions/deploy-pages@v4
+        id: deployment_final
+        if: steps.deployment_retry.outcome == 'failure'
+        with:
+          timeout: 420000
+      - name: Confirm deployment succeeded
+        if: steps.pages_ready.outputs.ready == 'true'
+        env:
+          FIRST: ${{ steps.deployment.outcome }}
+          SECOND: ${{ steps.deployment_retry.outcome }}
+          THIRD: ${{ steps.deployment_final.outcome }}
+        run: |
+          if [[ "$FIRST" != success && "$SECOND" != success && "$THIRD" != success ]]; then
+            exit 1
+          fi
+      - name: Verify published HTML, code and snapshots
+        if: steps.pages_ready.outputs.ready == 'true'
+        env:
+          PAGES_URL: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url || steps.deployment_final.outputs.page_url }}
+        run: node scripts/verify-pages.mjs

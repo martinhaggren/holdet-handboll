@@ -1,0 +1,18 @@
+{
+  "name": "holdet-handboll",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gemensam statisk dashboard för Holdets handbollsmästerskap",
+  "scripts": {
+    "test": "node --test",
+    "fetch": "node scripts/fetch-holdet.mjs",
+    "serve": "node scripts/serve.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}
